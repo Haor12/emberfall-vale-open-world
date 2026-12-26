@@ -1,9 +1,15 @@
-// Node 22 entry: copies game/, screenshots/ and dossier.json to /output (or ./out locally).
-import { cpSync, mkdirSync, existsSync } from "node:fs";
-for (const p of ["game/index.html", "dossier.json"]) if (!existsSync(p)) throw new Error(`missing ${p}`);
-const out = existsSync("/output") ? "/output" : "out";
-mkdirSync(out, { recursive: true });
-cpSync("game", `${out}/game`, { recursive: true });
-if (existsSync("screenshots")) cpSync("screenshots", `${out}/screenshots`, { recursive: true });
-cpSync("dossier.json", `${out}/dossier.json`);
-console.log("wrote", out);
+// Emberfall Vale entrypoint (Node 22): stage the playable game for grading.
+import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+if (!existsSync(join("game", "index.html"))) throw new Error("game/index.html is missing");
+const target = existsSync("/output") ? "/output" : "out";
+mkdirSync(target, { recursive: true });
+
+for (const name of ["game", "screenshots"]) {
+  if (existsSync(name)) cpSync(name, join(target, name), { recursive: true });
+}
+if (!existsSync("dossier.json")) throw new Error("dossier.json is missing");
+cpSync("dossier.json", join(target, "dossier.json"));
+
+console.log(`Emberfall Vale staged in ${target}`);
