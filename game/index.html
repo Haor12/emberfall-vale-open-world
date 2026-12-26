@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Emberfall Vale — Open World</title>
+<style>body{margin:0;background:#101820;color:#fff;font-family:system-ui}canvas{display:block;margin:auto;background:#7ec850}#hud{position:fixed;top:10px;left:10px;background:rgba(0,0,0,.55);padding:10px 14px;border-radius:10px;line-height:1.5}#help{position:fixed;bottom:10px;left:10px;background:rgba(0,0,0,.5);padding:8px 12px;border-radius:10px}</style></head>
+<body><div id="hud"></div><div id="help">WASD/Arrows move · Shift run · E ride scooter / talk / deliver · M map · Follow the golden route</div><canvas id="c" width="1280" height="800"></canvas>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=3600,H=2600;
+let keys={},cam={x:0,y:0},t=0,showMap=false,msg='Deliver 5 parcels across Emberfall Vale!';
+const P={x:420,y:1900,r:18,speed:3.4,face:1,riding:false,coins:0,done:0};
+const scooter={x:500,y:1900};
+const landmarks=[
+ {n:'Harbor of Lanterns',x:350,y:2050,c:'#ffb347',icon:'⚓'},
+ {n:'Ember Market',x:1150,y:1650,c:'#ff6b6b',icon:'🏮'},
+ {n:'Apple Orchard',x:1900,y:1900,c:'#e74c3c',icon:'🍎'},
+ {n:'Star Observatory',x:2750,y:650,c:'#9b8cff',icon:'🔭'},
+ {n:'Lighthouse Point',x:3250,y:350,c:'#ffe66d',icon:'🗼'},
+ {n:'Mushroom Hollow',x:900,y:700,c:'#c084fc',icon:'🍄'},
+ {n:'Crystal Falls',x:2100,y:1050,c:'#6ee7ff',icon:'💎'}];
+let quest=0;const quests=landmarks.slice(1,6).map(l=>({to:l,done:false}));
+const trees=[],houses=[],stars=[],npcs=[];
+let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+for(let i=0;i<420;i++)trees.push({x:rnd()*W,y:rnd()*H,s:14+rnd()*26,c:['#2e7d32','#388e3c','#43a047','#1b5e20'][i%4]});
+for(let i=0;i<70;i++)houses.push({x:200+rnd()*(W-400),y:200+rnd()*(H-400),w:70+rnd()*60,c:['#f4a261','#e9c46a','#f1fa8c','#ffb4a2','#bde0fe'][i%5]});
+for(let i=0;i<40;i++)stars.push({x:rnd()*W,y:rnd()*H,got:false});
+for(let i=0;i<24;i++)npcs.push({x:rnd()*W,y:rnd()*H,ph:rnd()*6.28,c:['#ff8fab','#ffd166','#8ecae6','#b8f2c9'][i%4]});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()==='m')showMap=!showMap;
+ if(e.key.toLowerCase()==='e'){const d=Math.hypot(P.x-scooter.x,P.y-scooter.y);
+  if(d<70){P.riding=!P.riding;msg=P.riding?'You hop on the scooter. Zoom!':'You park the scooter.'}
+  const q=quests[quest];if(q&&Math.hypot(P.x-q.to.x,P.y-q.to.y)<90){q.done=true;P.done++;P.coins+=50;quest++;msg=quest>=quests.length?'🎉 All parcels delivered! You are Emberfall Vale\'s hero. +'+P.coins+' coins':'Parcel delivered to '+q.to.n+'! +50 coins. Next: '+quests[quest].to.n;}}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+function draw(){t+=.016;let sp=P.speed*(P.riding?2.6:1)*(keys['shift']?1.6:1),dx=0,dy=0;
+ if(keys['w']||keys['arrowup'])dy-=sp;if(keys['s']||keys['arrowdown'])dy+=sp;if(keys['a']||keys['arrowleft']){dx-=sp;P.face=-1}if(keys['d']||keys['arrowright']){dx+=sp;P.face=1}
+ P.x=Math.max(30,Math.min(W-30,P.x+dx));P.y=Math.max(30,Math.min(H-30,P.y+dy));
+ if(P.riding){scooter.x=P.x+26*P.face;scooter.y=P.y+8}
+ stars.forEach(s=>{if(!s.got&&Math.hypot(P.x-s.x,P.y-s.y)<34){s.got=true;P.coins+=5;msg='⭐ Star shard +5 coins'}});
+ cam.x=Math.max(0,Math.min(W-1280,P.x-640));cam.y=Math.max(0,Math.min(H-800,P.y-400));
+ // ground
+ let g=x.createLinearGradient(0,0,0,800);g.addColorStop(0,'#8ed081');g.addColorStop(1,'#5da85f');x.fillStyle=g;x.fillRect(0,0,1280,800);
+ x.save();x.translate(-cam.x,-cam.y);
+ // river
+ x.strokeStyle='#4db6e2';x.lineWidth=110;x.lineCap='round';x.beginPath();x.moveTo(0,1250);
+ for(let i=0;i<=12;i++)x.lineTo(i*300,1250+Math.sin(i*1.3)*170);x.stroke();
+ x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=8;x.stroke();
+ // roads + golden route
+ x.strokeStyle='#d9b382';x.lineWidth=44;x.beginPath();landmarks.forEach((l,i)=>i?x.lineTo(l.x,l.y):x.moveTo(l.x,l.y));x.stroke();
+ const q=quests[quest];if(q){x.strokeStyle='#ffd700';x.lineWidth=7;x.setLineDash([18,14]);x.lineDashOffset=-t*60;
+  x.beginPath();x.moveTo(P.x,P.y);x.quadraticCurveTo((P.x+q.to.x)/2,(P.y+q.to.y)/2-160,q.to.x,q.to.y);x.stroke();x.setLineDash([]);}
+ houses.forEach(h=>{x.fillStyle='rgba(0,0,0,.18)';x.fillRect(h.x+6,h.y+8,h.w,h.w*.75);x.fillStyle=h.c;x.fillRect(h.x,h.y,h.w,h.w*.75);
+  x.fillStyle='#8d4b2f';x.beginPath();x.moveTo(h.x-8,h.y);x.lineTo(h.x+h.w/2,h.y-h.w*.45);x.lineTo(h.x+h.w+8,h.y);x.fill();
+  x.fillStyle='#fff8d6';x.fillRect(h.x+h.w*.18,h.y+h.w*.25,14,14);x.fillRect(h.x+h.w*.62,h.y+h.w*.25,14,14);});
+ trees.forEach(tr=>{x.fillStyle='#6d4c2f';x.fillRect(tr.x-3,tr.y,6,16);x.fillStyle=tr.c;
+  x.beginPath();x.arc(tr.x,tr.y-tr.s*.5,tr.s,0,7);x.arc(tr.x-tr.s*.6,tr.y-tr.s*.2,tr.s*.65,0,7);x.arc(tr.x+tr.s*.6,tr.y-tr.s*.2,tr.s*.65,0,7);x.fill();});
+ landmarks.forEach(l=>{x.fillStyle=l.c;x.beginPath();x.arc(l.x,l.y,44+Math.sin(t*2)*3,0,7);x.fill();
+  x.fillStyle='#fff';x.beginPath();x.arc(l.x,l.y,36,0,7);x.fill();x.font='38px serif';x.textAlign='center';x.fillText(l.icon,l.x,l.y+13);
+  x.font='bold 19px system-ui';x.fillStyle='rgba(0,0,0,.55)';let w=x.measureText(l.n).width+18;x.fillRect(l.x-w/2,l.y-86,w,28);
+  x.fillStyle='#fff';x.fillText(l.n,l.x,l.y-66);});
+ stars.forEach(s=>{if(s.got)return;x.font='24px serif';x.fillText('⭐',s.x,s.y+Math.sin(t*3+s.x)*5)});
+ npcs.forEach(n=>{let nx=n.x+Math.sin(t*.7+n.ph)*40,ny=n.y+Math.cos(t*.5+n.ph)*25;
+  x.fillStyle=n.c;x.beginPath();x.arc(nx,ny,15,0,7);x.fill();x.fillStyle='#ffe0bd';x.beginPath();x.arc(nx,ny-17,11,0,7);x.fill();});
+ // scooter
+ x.font='40px serif';x.fillText('🛵',scooter.x,scooter.y+12);
+ // player
+ let bob=Math.sin(t*8)*((dx||dy)?3:1);
+ x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(P.x,P.y+24,20,7,0,0,7);x.fill();
+ x.fillStyle='#ffcf3f';x.fillRect(P.x-13,P.y-8+bob,26,30);x.fillStyle='#2b6cb0';x.fillRect(P.x-13,P.y+14+bob,26,12);
+ x.fillStyle='#ffe0bd';x.beginPath();x.arc(P.x,P.y-24+bob,16,0,7);x.fill();
+ x.fillStyle='#e53e3e';x.beginPath();x.arc(P.x,P.y-30+bob,16,Math.PI,0);x.fill();x.fillRect(P.x-16,P.y-32+bob,32,6);
+ x.fillStyle='#222';x.beginPath();x.arc(P.x+6*P.face,P.y-24+bob,2.6,0,7);x.fill();
+ x.font='22px serif';x.fillText('📦',P.x+20*P.face,P.y+4+bob);
+ x.restore();
+ // minimap
+ x.fillStyle='rgba(10,25,35,.82)';x.fillRect(1280-252,12,240,176);x.strokeStyle='#fff';x.strokeRect(1280-252,12,240,176);
+ landmarks.forEach(l=>{x.fillStyle=l.c;x.beginPath();x.arc(1280-252+l.x/W*240,12+l.y/H*176,5,0,7);x.fill()});
+ if(q){x.fillStyle='#ffd700';x.font='18px serif';x.fillText('★',1280-252+q.to.x/W*240,18+q.to.y/H*176)}
+ x.fillStyle='#fff';x.beginPath();x.arc(1280-252+P.x/W*240,12+P.y/H*176,5,0,7);x.fill();
+ x.font='bold 14px system-ui';x.textAlign='left';x.fillText('EMBERFALL VALE MAP',1280-244,32);
+ if(showMap){x.fillStyle='rgba(8,20,30,.92)';x.fillRect(190,90,900,620);x.fillStyle='#fff';x.font='bold 34px system-ui';x.fillText('🗺 Emberfall Vale',230,150);
+  landmarks.forEach(l=>{let mx=230+l.x/W*820,my=180+l.y/H*480;x.fillStyle=l.c;x.beginPath();x.arc(mx,my,13,0,7);x.fill();
+   x.font='24px serif';x.fillText(l.icon,mx-12,my+8);x.fillStyle='#fff';x.font='17px system-ui';x.fillText(l.n,mx+18,my+6)});
+  x.fillStyle='#ffd700';x.beginPath();x.arc(230+P.x/W*820,180+P.y/H*480,8,0,7);x.fill();x.fillStyle='#fff';x.fillText('YOU',240+P.x/W*820,186+P.y/H*480);}
+ document.getElementById('hud').innerHTML=`<b>🌄 Emberfall Vale</b><br>📦 Parcels ${P.done}/5 · 🪙 ${P.coins} coins ${P.riding?'· 🛵 riding':''}<br>${q?'🎯 Next: '+q.to.icon+' '+q.to.n+' ('+Math.round(Math.hypot(P.x-q.to.x,P.y-q.to.y))+'m) — press E there':'🏆 Quest complete!'}<br><small>${msg}</small>`;
+ requestAnimationFrame(draw)}
+// screenshot/demo modes: ?shot=2 market, 3 map, 4 lighthouse
+const shot=new URLSearchParams(location.search).get('shot');
+if(shot==='2'){P.x=1150;P.y=1720;P.riding=true;scooter.x=1180;scooter.y=1730}
+if(shot==='3'){showMap=true;P.x=1900;P.y=1900;quest=2;P.done=2;P.coins=115}
+if(shot==='4'){P.x=3180;P.y=430;quest=4;P.done=4;P.coins=220}
+draw();
+</script></body></html>
